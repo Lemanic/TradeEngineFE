@@ -43,7 +43,7 @@ export function PortfolioDashboard() {
   const isEmpty = Boolean(summary.data && summary.data.sources.length === 0)
 
   return (
-    <div className="min-h-svh bg-background text-foreground">
+    <>
       <DashboardHeader
         takenAt={summary.data?.takenAt ?? null}
         complete={summary.data?.complete ?? true}
@@ -99,7 +99,7 @@ export function PortfolioDashboard() {
           </div>
         )}
       </main>
-    </div>
+    </>
   )
 }
 
