@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest'
 
 import { strategiesFixture } from './fixtures'
-import { cellMutes, cellTimeframes, findMute, withMute, withoutMute } from './mutes'
+import {
+  cellMutes,
+  cellTimeframes,
+  findMute,
+  pairChanges,
+  pairMutes,
+  withMute,
+  withoutMute,
+} from './mutes'
 import type { Strategy } from './types'
 
 function strategy(name: string): Strategy {
@@ -67,5 +75,34 @@ describe('withMute / withoutMute', () => {
     withoutMute(withMute(data, { ...target, timeframe: 'M1', mutedAt: '', mutedBy: null }), target)
 
     expect(data).toEqual(before)
+  })
+})
+
+describe('pairMutes / pairChanges', () => {
+  it('liczy strategie z regułą „wszystkie” na parze', () => {
+    const data = strategiesFixture()
+
+    expect(pairMutes(data, 'GOLD')).toEqual({ muted: 1, total: 5 })
+    expect(pairMutes(data, 'BTCUSDT')).toEqual({ muted: 0, total: 5 })
+    // Reguła per interwał (H4) nie liczy się jako wyciszenie całej strategii.
+    expect(pairMutes(data, 'CME_MINI:NQ1!')).toEqual({ muted: 0, total: 5 })
+  })
+
+  it('wyciszenie zakłada tylko brakujące reguły, także na wyłączonych strategiach', () => {
+    const targets = pairChanges(strategiesFixture(), 'GOLD', true)
+
+    expect(targets.map((target) => target.strategy)).toEqual([
+      'DOUBLE_DIVERGENCE_STRATEGY',
+      'FVG_KEYLEVEL_DIVERGENCE_STRATEGY',
+      'GRINDER_POSITION_W1_H4',
+      'FVG_LTF_CONFIRMATION',
+    ])
+    expect(targets.every((target) => target.timeframe === null)).toBe(true)
+  })
+
+  it('odciszenie zdejmuje tylko istniejące reguły „wszystkie”', () => {
+    expect(pairChanges(strategiesFixture(), 'TAOUSDT', false)).toEqual([
+      { strategy: 'FVG_LTF_CONFIRMATION', symbol: 'TAOUSDT', timeframe: null },
+    ])
   })
 })

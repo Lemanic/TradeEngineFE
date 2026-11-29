@@ -96,15 +96,71 @@ describe('macierz na danych testowych', () => {
 
     const group = intervals('FVG_LTF_CONFIRMATION', 'TAOUSDT')
     expect(screen.getAllByText('Objęte regułą „wszystkie interwały”.').length).toBeGreaterThan(0)
-    expect(group.getByRole('button', { name: 'Wycisz H1' })).toHaveAttribute('aria-pressed', 'true')
-    expect(group.getByRole('button', { name: 'Wycisz H1' })).toBeEnabled()
-    expect(group.getByRole('button', { name: 'Wycisz M1' })).toBeDisabled()
+    expect(group.getByRole('button', { name: 'H1: wyciszone' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    const m1 = group.getByRole('button', { name: 'M1: objęte regułą „wszystkie interwały”' })
+    expect(m1).toHaveAttribute('aria-disabled', 'true')
+
+    // Kliknięcie objętego interwału nic nie zmienia — nie zakłada osobnej reguły.
+    await user.click(m1)
+    expect(group.queryByRole('button', { name: 'M1: wyciszone' })).not.toBeInTheDocument()
 
     // Zdjęcie „wszystkich” zostawia H1 i odblokowuje resztę.
     await user.click(allSwitch('FVG_LTF_CONFIRMATION', 'TAOUSDT'))
 
-    expect(group.getByRole('button', { name: 'Wycisz H1' })).toHaveAttribute('aria-pressed', 'true')
-    expect(group.getByRole('button', { name: 'Wycisz M1' })).toBeEnabled()
+    expect(group.getByRole('button', { name: 'H1: wyciszone' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(group.getByRole('button', { name: 'M1: alerty idą' })).not.toHaveAttribute(
+      'aria-disabled',
+    )
+  })
+
+  /**
+   * Zgłoszenie z produkcji: wciśnięty i niewciśnięty chip różniły się tylko
+   * odcieniem tła, w ciemnym motywie nie do odróżnienia. Każdy stan ma teraz
+   * własną nazwę dostępną i — poza otwartym — ikonę.
+   */
+  it('wyciszony, otwarty i objęty interwał mają różne nazwy i ikonę', async () => {
+    openStrategies()
+    const user = userEvent.setup()
+    renderWithProviders(<App />)
+    await user.click(await screen.findByRole('button', { name: 'TAOUSDT: pokaż interwały' }))
+    await user.click(await screen.findByRole('button', { name: 'CME_MINI:NQ1!: pokaż interwały' }))
+
+    const muted = intervals('DOUBLE_DIVERGENCE_STRATEGY', 'CME_MINI:NQ1!').getByRole('button', {
+      name: 'H4: wyciszone',
+    })
+    const open = intervals('DOUBLE_DIVERGENCE_STRATEGY', 'CME_MINI:NQ1!').getByRole('button', {
+      name: 'H1: alerty idą',
+    })
+    const covered = intervals('FVG_LTF_CONFIRMATION', 'TAOUSDT').getByRole('button', {
+      name: 'M1: objęte regułą „wszystkie interwały”',
+    })
+
+    expect(muted).toHaveAttribute('aria-pressed', 'true')
+    expect(open).toHaveAttribute('aria-pressed', 'false')
+    expect(covered).toHaveAttribute('aria-pressed', 'false')
+
+    expect(muted.querySelector('svg')).not.toBeNull()
+    expect(covered.querySelector('svg')).not.toBeNull()
+    expect(open.querySelector('svg')).toBeNull()
+
+    expect(muted.className).not.toBe(covered.className)
+    expect(muted.className).not.toBe(open.className)
+    expect(covered.className).not.toBe(open.className)
+  })
+
+  it('zwinięta komórka wypisuje wyciszone interwały słowami', async () => {
+    openStrategies()
+    renderWithProviders(<App />)
+    await screen.findByRole('table')
+
+    expect(screen.getByText('wyciszone: H4')).toBeInTheDocument()
+    expect(screen.getByText('wyciszone: M5 (spoza YAML-a)')).toBeInTheDocument()
   })
 
   it('pokazuje regułę na interwale spoza YAML-a i pozwala ją zdjąć', async () => {
@@ -114,7 +170,7 @@ describe('macierz na danych testowych', () => {
     await user.click(await screen.findByRole('button', { name: 'BTCUSDT: pokaż interwały' }))
 
     const group = intervals('FVG_KEYLEVEL_DIVERGENCE_STRATEGY', 'BTCUSDT')
-    const m5 = group.getByRole('button', { name: 'Wycisz M5 (spoza YAML-a)' })
+    const m5 = group.getByRole('button', { name: 'M5 (spoza YAML-a): wyciszone' })
     expect(m5).toHaveAttribute('aria-pressed', 'true')
 
     await user.click(m5)

@@ -6,8 +6,10 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 
 import { useMuteToggle, useStrategies, type MuteFailure } from '../data'
+import { muteKey } from '../mutes'
 import { StrategiesEmpty, StrategiesError, StrategiesSkeleton } from './strategies-states'
 import { StrategiesMatrix } from './strategies-matrix'
+import { ChipLegend } from './timeframe-chip'
 
 /**
  * Jedyny komponent widoku strategii, który sięga po dane. Wszystko poniżej
@@ -15,7 +17,7 @@ import { StrategiesMatrix } from './strategies-matrix'
  */
 export function StrategiesView() {
   const strategies = useStrategies()
-  const { toggle, pending, failure, dismissFailure } = useMuteToggle()
+  const { toggle, togglePair, pending, failures, dismissFailures } = useMuteToggle()
 
   const { data } = strategies
 
@@ -36,7 +38,7 @@ export function StrategiesView() {
       </header>
 
       <main className="mx-auto max-w-7xl space-y-4 px-4 py-6 sm:py-8 lg:px-8">
-        {failure && <FailureAlert failure={failure} onDismiss={dismissFailure} />}
+        {failures.length > 0 && <FailureAlert failures={failures} onDismiss={dismissFailures} />}
 
         {strategies.isError ? (
           <StrategiesError onRetry={strategies.refetch} />
@@ -57,12 +59,19 @@ export function StrategiesView() {
             <CardHeader>
               <CardTitle>Wyciszenia</CardTitle>
               <CardDescription>
-                Przełącznik w komórce wycisza strategię na parze na wszystkich interwałach. Rozwiń
-                parę, żeby wyciszyć pojedyncze interwały.
+                Przełącznik w komórce wycisza strategię na parze na wszystkich interwałach,
+                przełącznik przy parze — wszystkie strategie naraz. Rozwiń parę, żeby wyciszyć
+                pojedyncze interwały.
               </CardDescription>
+              <ChipLegend />
             </CardHeader>
             <CardContent>
-              <StrategiesMatrix data={data} pending={pending} onToggle={toggle} />
+              <StrategiesMatrix
+                data={data}
+                pending={pending}
+                onToggle={toggle}
+                onTogglePair={togglePair}
+              />
             </CardContent>
           </Card>
         )}
@@ -71,19 +80,47 @@ export function StrategiesView() {
   )
 }
 
-function FailureAlert({ failure, onDismiss }: { failure: MuteFailure; onDismiss: () => void }) {
-  const { target, muted, message } = failure
+function describeFailure({ target, muted }: MuteFailure): string {
   const scope = target.timeframe ?? 'wszystkie interwały'
   const action = muted ? 'wyciszyć' : 'przywrócić'
+  return `Nie udało się ${action} alertów ${target.strategy} na ${target.symbol} (${scope})`
+}
+
+/**
+ * Pojedyncza porażka ma opis w tytule. Przełączenie pary może zawieść na kilku
+ * komórkach naraz — wtedy każda dostaje własną linię z komunikatem backendu.
+ */
+function FailureAlert({
+  failures,
+  onDismiss,
+}: {
+  failures: readonly MuteFailure[]
+  onDismiss: () => void
+}) {
+  const [single] = failures
+  const isSingle = failures.length === 1 && single !== undefined
 
   return (
     <Alert>
       <TriangleAlert aria-hidden="true" className="text-destructive" />
       <AlertTitle className="text-destructive">
-        Nie udało się {action} alertów {target.strategy} na {target.symbol} ({scope})
+        {isSingle ? describeFailure(single) : `Nie udało się zmienić ${failures.length} wyciszeń`}
       </AlertTitle>
-      <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-        <span>{message} Przełącznik wrócił do poprzedniego stanu.</span>
+      <AlertDescription className="flex flex-wrap items-start justify-between gap-2">
+        {isSingle ? (
+          <span>{single.message} Przełącznik wrócił do poprzedniego stanu.</span>
+        ) : (
+          <div className="space-y-1">
+            <ul className="list-disc space-y-1 pl-4">
+              {failures.map((failure) => (
+                <li key={muteKey(failure.target)}>
+                  {describeFailure(failure)}: {failure.message}
+                </li>
+              ))}
+            </ul>
+            <p>Te komórki wróciły do poprzedniego stanu, pozostałe zmiany się udały.</p>
+          </div>
+        )}
         <Button variant="ghost" size="sm" onClick={onDismiss}>
           <X aria-hidden="true" />
           Zamknij

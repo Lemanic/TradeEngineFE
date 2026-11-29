@@ -16,15 +16,17 @@ import { cn } from 'cn'
 import { cellMutes } from '../mutes'
 import type { MuteTarget, Strategies, Strategy } from '../types'
 import { MuteCell } from './mute-cell'
+import { PairSwitch } from './pair-switch'
 
 type StrategiesMatrixProps = {
   data: Strategies
   pending: ReadonlySet<string>
   onToggle: (target: MuteTarget, muted: boolean) => void
+  onTogglePair: (symbol: string, muted: boolean) => void
 }
 
 /** Macierz pary × strategie. Pierwsza kolumna przykleja się przy przewijaniu w poziomie. */
-export function StrategiesMatrix({ data, pending, onToggle }: StrategiesMatrixProps) {
+export function StrategiesMatrix({ data, pending, onToggle, onTogglePair }: StrategiesMatrixProps) {
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set())
 
   const toggleRow = (symbol: string) =>
@@ -56,22 +58,32 @@ export function StrategiesMatrix({ data, pending, onToggle }: StrategiesMatrixPr
           return (
             <TableRow key={symbol}>
               <TableHead scope="row" className="sticky left-0 z-10 bg-card align-top">
-                <button
-                  type="button"
-                  onClick={() => toggleRow(symbol)}
-                  aria-expanded={isExpanded}
-                  aria-label={`${symbol}: ${isExpanded ? 'zwiń' : 'pokaż'} interwały`}
-                  className="flex min-h-8 items-center gap-1 rounded-md pr-1 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                >
-                  <ChevronRight
-                    aria-hidden="true"
-                    className={cn(
-                      'size-4 shrink-0 text-muted-foreground transition-transform',
-                      isExpanded && 'rotate-90',
-                    )}
-                  />
-                  {symbol}
-                </button>
+                <div className="flex flex-col items-start gap-1">
+                  <button
+                    type="button"
+                    onClick={() => toggleRow(symbol)}
+                    aria-expanded={isExpanded}
+                    aria-label={`${symbol}: ${isExpanded ? 'zwiń' : 'pokaż'} interwały`}
+                    className="flex min-h-8 items-center gap-1 rounded-md pr-1 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                  >
+                    <ChevronRight
+                      aria-hidden="true"
+                      className={cn(
+                        'size-4 shrink-0 text-muted-foreground transition-transform',
+                        isExpanded && 'rotate-90',
+                      )}
+                    />
+                    {symbol}
+                  </button>
+                  <div className="pl-5">
+                    <PairSwitch
+                      data={data}
+                      symbol={symbol}
+                      pending={pending}
+                      onTogglePair={onTogglePair}
+                    />
+                  </div>
+                </div>
               </TableHead>
               {data.strategies.map((strategy) => (
                 <TableCell
