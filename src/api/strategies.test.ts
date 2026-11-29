@@ -81,6 +81,22 @@ describe('GET /strategies', () => {
     expect(data.strategies[0]?.mutes.map((mute) => mute.timeframe)).toEqual([null, 'H1'])
   })
 
+  /**
+   * Linia z prod YAML-a (2026-11-29). D2 i D3 doszły w backendzie razem ze świecami
+   * z Hyperliquid, a front ich nie znał — jeden nieznany interwał odrzucał całą
+   * odpowiedź i zakładka Strategie przestała się wczytywać.
+   */
+  it('przyjmuje D2 i D3 w timeframes i w regule wyciszenia', async () => {
+    const timeframes = ['M15', 'M30', 'H1', 'H2', 'H4', 'H8', 'H12', 'D1', 'D2', 'D3', 'W1']
+    const mutes = [{ ...FIRST_STRATEGY.mutes[1], timeframe: 'D3' }]
+    stubFetch(() => json(withFirstStrategy({ timeframes, mutes })))
+
+    const data = await fetchStrategies()
+
+    expect(data.strategies[0]?.timeframes).toEqual(timeframes)
+    expect(data.strategies[0]?.mutes.map((mute) => mute.timeframe)).toEqual(['D3'])
+  })
+
   it('odrzuca nieznany interwał zamiast przepuścić go do widoku', async () => {
     // Wielkość liter ma znaczenie: backend zna „H1”, nie „h1”.
     stubFetch(() => json(withFirstStrategy({ timeframes: ['M1', 'h1'] })))

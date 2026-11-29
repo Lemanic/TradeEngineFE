@@ -263,7 +263,7 @@ export interface components {
              * @description null = wszystkie interwały tej strategii.
              * @enum {string|null}
              */
-            timeframe: "M1" | "M3" | "M5" | "M15" | "M30" | "H1" | "H2" | "H4" | "H8" | "H12" | "D1" | "W1" | null;
+            timeframe: "M1" | "M3" | "M5" | "M15" | "M30" | "H1" | "H2" | "H4" | "H8" | "H12" | "D1" | "D2" | "D3" | "W1" | null;
             /**
              * Format: date-time
              * @example 2026-11-28T09:15:00Z
@@ -384,7 +384,7 @@ export interface components {
             /** @description Z YAML-a. Wyłączona strategia nie wysyła nic, wyciszenia nie mają wtedy znaczenia — ale zostają i zadziałają po jej włączeniu. */
             enabled: boolean;
             /** @description Interwały z YAML-a — tylko na nich strategia dostaje dywergencje. */
-            timeframes: ("M1" | "M3" | "M5" | "M15" | "M30" | "H1" | "H2" | "H4" | "H8" | "H12" | "D1" | "W1")[];
+            timeframes: ("M1" | "M3" | "M5" | "M15" | "M30" | "H1" | "H2" | "H4" | "H8" | "H12" | "D1" | "D2" | "D3" | "W1")[];
             mutes: components["schemas"]["AlertMute"][];
         };
         DivergenceSignal: {
@@ -392,7 +392,7 @@ export interface components {
             id?: number;
             symbol?: components["schemas"]["Symbol"];
             /** @enum {string} */
-            timeframe?: "M1" | "M3" | "M5" | "M15" | "M30" | "H1" | "H2" | "H4" | "H8" | "H12" | "D1" | "W1";
+            timeframe?: "M1" | "M3" | "M5" | "M15" | "M30" | "H1" | "H2" | "H4" | "H8" | "H12" | "D1" | "D2" | "D3" | "W1";
             /** @enum {string} */
             direction?: "LONG" | "SHORT";
             /** Format: double */
@@ -590,7 +590,7 @@ export interface operations {
                 /** @description Symbol dokładnie tak, jak przychodzi w webhooku */
                 symbol: string;
                 /** @description Pominięty = wszystkie interwały */
-                timeframe?: "M1" | "M3" | "M5" | "M15" | "M30" | "H1" | "H2" | "H4" | "H8" | "H12" | "D1" | "W1";
+                timeframe?: "M1" | "M3" | "M5" | "M15" | "M30" | "H1" | "H2" | "H4" | "H8" | "H12" | "D1" | "D2" | "D3" | "W1";
             };
             header?: never;
             path: {
@@ -633,7 +633,7 @@ export interface operations {
         parameters: {
             query?: {
                 symbol?: string;
-                timeframe?: "M1" | "M3" | "M5" | "M15" | "M30" | "H1" | "H2" | "H4" | "H8" | "H12" | "D1" | "W1";
+                timeframe?: "M1" | "M3" | "M5" | "M15" | "M30" | "H1" | "H2" | "H4" | "H8" | "H12" | "D1" | "D2" | "D3" | "W1";
             };
             header?: never;
             path: {
