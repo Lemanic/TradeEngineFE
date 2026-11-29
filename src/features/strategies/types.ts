@@ -16,6 +16,8 @@ export const TIMEFRAMES = [
   'H8',
   'H12',
   'D1',
+  'D2',
+  'D3',
   'W1',
 ] as const
 
