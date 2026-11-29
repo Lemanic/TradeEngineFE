@@ -21,6 +21,8 @@
   --color-chart-axis: var(--chart-axis);
   --color-gain: var(--gain);
   --color-loss: var(--loss);
+  --color-silenced: var(--silenced);
+  --color-silenced-foreground: var(--silenced-foreground);
   --color-chart-6: var(--chart-6);
   --color-chart-5: var(--chart-5);
   --color-chart-4: var(--chart-4);
@@ -84,6 +86,10 @@
   --chart-axis: oklch(0.45 0 0);
   --gain: #006300;
   --loss: #d03b3b;
+  /* Wyciszony alert. Wypełnienie i tekst na karcie mają ≥ 5:1 (#ffffff),
+     bo stan wyciszenia nie może zależeć od różnicy odcieni szarości. */
+  --silenced: #b45309;
+  --silenced-foreground: #ffffff;
   --radius: 0.625rem;
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
@@ -125,6 +131,9 @@
   --chart-axis: oklch(0.708 0 0);
   --gain: #0ca30c;
   --loss: #e66767;
+  /* ≥ 8:1 względem karty #171717 — wypełnienie, tekst na nim i obrys. */
+  --silenced: #f59e0b;
+  --silenced-foreground: #1c1917;
   --sidebar: oklch(0.205 0 0);
   --sidebar-foreground: oklch(0.985 0 0);
   --sidebar-primary: oklch(0.488 0.243 264.376);

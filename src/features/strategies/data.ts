@@ -6,7 +6,7 @@ import { fetchStrategies, muteAlerts, unmuteAlerts } from '@/api/strategies'
 import { currentDemoMode, type DemoMode, type QueryResult } from '@/lib/data-source'
 
 import { emptyStrategiesFixture, strategiesFixture } from './fixtures'
-import { findMute, muteKey, withMute, withoutMute } from './mutes'
+import { findMute, muteKey, pairChanges, withMute, withoutMute } from './mutes'
 import type { AlertMute, MuteTarget, Strategies } from './types'
 
 /**
@@ -57,10 +57,13 @@ export type MuteFailure = ToggleVariables & { message: string }
 
 export type MuteToggle = {
   toggle: (target: MuteTarget, muted: boolean) => void
+  /** Reguła „wszystkie interwały” na każdej strategii pary, równolegle, komórka po komórce. */
+  togglePair: (symbol: string, muted: boolean) => void
   /** Klucze (`muteKey`) reguł, których zmiana jeszcze nie wróciła z backendu. */
   pending: ReadonlySet<string>
-  failure: MuteFailure | null
-  dismissFailure: () => void
+  /** Porażki ostatniego kliknięcia — przełączenie pary może zawieść na kilku komórkach. */
+  failures: readonly MuteFailure[]
+  dismissFailures: () => void
 }
 
 function optimisticMute(target: MuteTarget): AlertMute {
@@ -83,7 +86,7 @@ export function useMuteToggle(): MuteToggle {
   const queryKey = strategiesKey(demo)
 
   const [pending, setPending] = useState<ReadonlySet<string>>(() => new Set())
-  const [failure, setFailure] = useState<MuteFailure | null>(null)
+  const [failures, setFailures] = useState<readonly MuteFailure[]>([])
 
   const update = useCallback(
     (change: (data: Strategies) => Strategies) =>
@@ -100,7 +103,6 @@ export function useMuteToggle(): MuteToggle {
       return null
     },
     onMutate: async ({ target, muted }) => {
-      setFailure(null)
       setPending((keys) => new Set(keys).add(muteKey(target)))
       await queryClient.cancelQueries({ queryKey })
 
@@ -118,7 +120,7 @@ export function useMuteToggle(): MuteToggle {
       // inaczej rollback skasowałby równoległe przełączenia innych komórek.
       const previous = context?.previous ?? null
       update((data) => (previous ? withMute(data, previous) : withoutMute(data, variables.target)))
-      setFailure({ ...variables, message: failureMessage(error) })
+      setFailures((list) => [...list, { ...variables, message: failureMessage(error) }])
     },
     onSettled: (_data, _error, { target }) => {
       setPending((keys) => {
@@ -134,11 +136,27 @@ export function useMuteToggle(): MuteToggle {
     },
   })
 
+  // Nowe kliknięcie zastępuje komunikaty poprzedniego — porażki z jednego
+  // kliknięcia pary zbierają się w liście, bo onMutate ich nie czyści.
   const toggle = useCallback(
-    (target: MuteTarget, muted: boolean) => mutate({ target, muted }),
+    (target: MuteTarget, muted: boolean) => {
+      setFailures([])
+      mutate({ target, muted })
+    },
     [mutate],
   )
-  const dismissFailure = useCallback(() => setFailure(null), [])
 
-  return { toggle, pending, failure, dismissFailure }
+  const togglePair = useCallback(
+    (symbol: string, muted: boolean) => {
+      const data = queryClient.getQueryData<Strategies>(strategiesKey(demo))
+      if (!data) return
+      setFailures([])
+      for (const target of pairChanges(data, symbol, muted)) mutate({ target, muted })
+    },
+    [queryClient, demo, mutate],
+  )
+
+  const dismissFailures = useCallback(() => setFailures([]), [])
+
+  return { toggle, togglePair, pending, failures, dismissFailures }
 }

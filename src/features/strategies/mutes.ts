@@ -88,3 +88,25 @@ export function findMute(data: Strategies, target: MuteTarget): AlertMute | null
   const strategy = data.strategies.find((candidate) => candidate.name === target.strategy)
   return strategy?.mutes.find((mute) => sameTarget(mute, target)) ?? null
 }
+
+/** Ile strategii ma regułę „wszystkie interwały” na danej parze. */
+export type PairMutes = { muted: number; total: number }
+
+export function pairMutes(data: Strategies, symbol: string): PairMutes {
+  const muted = data.strategies.filter((strategy) => cellMutes(strategy, symbol).all !== null)
+  return { muted: muted.length, total: data.strategies.length }
+}
+
+/** Reguły „wszystkie interwały” wszystkich strategii na parze — także wyłączonych w YAML-u. */
+export function pairTargets(data: Strategies, symbol: string): MuteTarget[] {
+  return data.strategies.map((strategy) => ({ strategy: strategy.name, symbol, timeframe: null }))
+}
+
+/**
+ * Reguły do zmiany przy przełączeniu całej pary: wyciszenie zakłada tylko
+ * brakujące, odciszenie zdejmuje tylko istniejące. Reguł per interwał to nie
+ * dotyczy — są niezależne i zostają, jak przy pojedynczej komórce.
+ */
+export function pairChanges(data: Strategies, symbol: string, muted: boolean): MuteTarget[] {
+  return pairTargets(data, symbol).filter((target) => (findMute(data, target) !== null) !== muted)
+}
