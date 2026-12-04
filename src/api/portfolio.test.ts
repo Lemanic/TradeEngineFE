@@ -19,6 +19,7 @@ const SUMMARY_BODY = {
     d30: { abs: 1195.55, pct: 2.5598 },
   },
   ath: { value: 52213.54, at: '2026-05-07T05:00:00Z' },
+  invested: { value: 40000, pnl: { abs: 7899.88, pct: 19.7497 } },
   sources: [{ name: 'Rabby', value: 20198.58, pct: 42.1683 }],
   positions: [
     {
@@ -90,6 +91,7 @@ describe('/summary', () => {
     expect(summary.positions[0]?.pct).toBeCloseTo(0.18792, 10)
     expect(summary.change.h24?.pct).toBeCloseTo(0.007351, 10)
     expect(summary.change.d30?.pct).toBeCloseTo(0.025598, 10)
+    expect(summary.invested?.pnl.pct).toBeCloseTo(0.197497, 10)
   })
 
   it('nie rusza kwot, ilości ani cen', async () => {
@@ -99,6 +101,8 @@ describe('/summary', () => {
 
     expect(summary.total).toBe(47899.88)
     expect(summary.change.h24?.abs).toBe(349.55)
+    expect(summary.invested?.value).toBe(40000)
+    expect(summary.invested?.pnl.abs).toBe(7899.88)
     // Cena poniżej centa i ilość w pełnej precyzji przechodzą bez obcięcia.
     expect(summary.positions[0]?.price).toBe(0.0220914)
     expect(summary.positions[0]?.amount).toBe(Number('0.028667606706023812'))
@@ -115,6 +119,47 @@ describe('/summary', () => {
     expect(summary.change).toEqual({ h24: null, d7: null, d30: null })
   })
 
+  // `invested: null` to „nie wpisano wpłat” — widok wtedy nie pokazuje linii.
+  it('przepuszcza invested: null', async () => {
+    stubFetch(() => json({ ...SUMMARY_BODY, invested: null }))
+
+    const summary = await fetchSummary('USD')
+
+    expect(summary.invested).toBeNull()
+  })
+
+  /**
+   * Przykład z MockMvc backendu: PLN, total 37 000, wpłaty 18 500 zł + 2000 USD
+   * po kursie 3,70. `pnl.abs` backend liczy na niezaokrąglonych kwotach, więc
+   * może się różnić o grosz od `total - value` — front bierze go z pola, nie liczy.
+   */
+  it('mapuje invested z przykładu MockMvc', async () => {
+    stubFetch(() =>
+      json({
+        ...SUMMARY_BODY,
+        currency: 'PLN',
+        total: 37000,
+        invested: { value: 25900.0, pnl: { abs: 11100.0, pct: 42.8571 } },
+      }),
+    )
+
+    const summary = await fetchSummary('PLN')
+
+    expect(summary.invested?.value).toBe(25900)
+    expect(summary.invested?.pnl.abs).toBe(11100)
+    expect(summary.invested?.pnl.pct).toBeCloseTo(0.428571, 10)
+  })
+
+  // Kontrakt: pole jest zawsze obecne. Brak to inny backend niż uzgodniony.
+  it('odrzuca summary bez pola invested albo z invested bez pnl', async () => {
+    const { invested: _omitted, ...withoutInvested } = SUMMARY_BODY
+    stubFetch(() => json(withoutInvested))
+    await expect(fetchSummary('USD')).rejects.toBeInstanceOf(ApiError)
+
+    stubFetch(() => json({ ...SUMMARY_BODY, invested: { value: 40000 } }))
+    await expect(fetchSummary('USD')).rejects.toBeInstanceOf(ApiError)
+  })
+
   // 204 to świeża baza bez ani jednego snapshotu. Bez tego mapowania widok
   // utknąłby na szkieletach ładowania, bo nie dostałby żadnych danych.
   it('zamienia 204 na snapshot bez czasu i bez pozycji', async () => {
@@ -127,6 +172,7 @@ describe('/summary', () => {
     expect(summary.sources).toEqual([])
     expect(summary.positions).toEqual([])
     expect(summary.ath).toBeNull()
+    expect(summary.invested).toBeNull()
     expect(summary.currency).toBe('USD')
   })
 

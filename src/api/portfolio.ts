@@ -13,6 +13,7 @@ import type {
   History,
   HistoryPoint,
   Interval,
+  Invested,
   Position,
   Range,
   Source,
@@ -23,9 +24,15 @@ import { CURRENCIES, INTERVALS, RANGES } from '@/features/portfolio/types'
 import { ApiError, isNullable, isOneOf, isRecord, readJson, request } from './http'
 import type { components } from './schema'
 
-type ApiSummary = components['schemas']['PortfolioSummary']
-type ApiHistory = components['schemas']['PortfolioHistory']
 type ApiChange = components['schemas']['Change']
+/**
+ * Schemat `Invested` jeszcze nie trafił do `schema.d.ts` — typ dopisany ręcznie
+ * według kontraktu uzgodnionego z backendem. Po regeneracji schematu oba
+ * aliasy zastąpić wpisami z `components['schemas']`.
+ */
+type ApiInvested = { value: number; pnl: ApiChange }
+type ApiSummary = components['schemas']['PortfolioSummary'] & { invested: ApiInvested | null }
+type ApiHistory = components['schemas']['PortfolioHistory']
 type ApiAth = components['schemas']['Ath']
 type ApiSource = components['schemas']['SourceShare']
 type ApiPosition = components['schemas']['Position']
@@ -44,6 +51,10 @@ function isApiChange(value: unknown): value is ApiChange {
 
 function isApiAth(value: unknown): value is ApiAth {
   return isRecord(value) && typeof value.value === 'number' && typeof value.at === 'string'
+}
+
+function isApiInvested(value: unknown): value is ApiInvested {
+  return isRecord(value) && typeof value.value === 'number' && isApiChange(value.pnl)
 }
 
 function isApiSource(value: unknown): value is ApiSource {
@@ -94,6 +105,7 @@ function isApiSummary(value: unknown): value is ApiSummary {
     isNullable(change.d7, isApiChange) &&
     isNullable(change.d30, isApiChange) &&
     isNullable(value.ath, isApiAth) &&
+    isNullable(value.invested, isApiInvested) &&
     Array.isArray(value.sources) &&
     value.sources.every(isApiSource) &&
     Array.isArray(value.positions) &&
@@ -121,6 +133,14 @@ function toFraction(pct: number): number {
 function toChange(change: ApiChange | null): Change | null {
   if (!change) return null
   return { abs: change.abs, pct: toFraction(change.pct) }
+}
+
+function toInvested(invested: ApiInvested | null): Invested | null {
+  if (!invested) return null
+  return {
+    value: invested.value,
+    pnl: { abs: invested.pnl.abs, pct: toFraction(invested.pnl.pct) },
+  }
 }
 
 function toSource(source: ApiSource): Source {
@@ -156,6 +176,7 @@ export function toSummary(response: ApiSummary): Summary {
       d30: toChange(response.change.d30),
     },
     ath: response.ath,
+    invested: toInvested(response.invested),
     sources: response.sources.map(toSource),
     positions: response.positions.map(toPosition),
   }
@@ -184,6 +205,7 @@ export function noSnapshot(currency: Currency): Summary {
     complete: true,
     change: { h24: null, d7: null, d30: null },
     ath: null,
+    invested: null,
     sources: [],
     positions: [],
   }

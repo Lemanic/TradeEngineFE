@@ -70,6 +70,7 @@ export function PortfolioDashboard() {
             <KpiTiles
               change={summary.data.change}
               ath={summary.data.ath}
+              invested={summary.data.invested}
               total={summary.data.total}
               currency={currency}
             />

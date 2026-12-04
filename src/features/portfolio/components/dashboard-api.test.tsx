@@ -20,6 +20,8 @@ const SUMMARY = {
   complete: true,
   change: { h24: null, d7: null, d30: null },
   ath: { value: 1031.69, at: '2026-10-05T10:00:00Z' },
+  // Świeża baza: nikt jeszcze nie wpisał wpłat.
+  invested: null,
   sources: [
     { name: 'Rabby', value: 323.58, pct: 31.3643 },
     { name: 'Trezor', value: 708.11, pct: 68.6357 },
@@ -129,6 +131,28 @@ describe('dashboard na odpowiedziach API', () => {
 
     // ATH równe bieżącej wartości daje dokładnie zero spadku.
     expect(screen.getByText(/od ATH/)).toHaveTextContent('+0,00%')
+
+    // Bez wpłat kafelek „Od wpłat” też mówi „brak danych”: hero + 3 zmiany + wpłaty.
+    expect(screen.getAllByText('brak danych')).toHaveLength(5)
+  })
+
+  it('pokazuje wpłacony kapitał i wynik, gdy backend go zwraca', async () => {
+    const withInvested = {
+      ...SUMMARY,
+      invested: { value: 1200, pnl: { abs: -168.31, pct: -14.0258 } },
+    }
+    stubFetch((url) => respond(url.includes('/history') ? HISTORY : withInvested))
+
+    renderWithProviders(<App />)
+    await screen.findByRole('table')
+
+    const label = screen.getByText('Od wpłat').parentElement
+    if (!label) throw new Error('kafelek „Od wpłat” nie ma kontenera')
+    expect(label).toHaveTextContent(/wpłacono 1200,00\s?USD/)
+    expect(within(label).getByText('spadek')).toBeInTheDocument()
+    expect(label).toHaveTextContent(/[-−]168,31\s?USD/)
+    // 14.0258 punktu procentowego z API, nie 1402%.
+    expect(label).toHaveTextContent(/[-−]14,03\s?%/)
   })
 
   it('pokazuje udziały jako procenty, nie jako setki procent', async () => {

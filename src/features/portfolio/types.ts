@@ -34,6 +34,18 @@ export type Change = {
   pct: number
 }
 
+/**
+ * Wpłacony kapitał i wynik względem niego. Wpłaty są trzymane jako dwie sumy
+ * (PLN i USD); suma w drugiej walucie jest przeliczona **bieżącym** kursem
+ * snapshotu, nie kursem z dnia wpłaty.
+ */
+export type Invested = {
+  /** Wpłacony kapitał w walucie zapytania. */
+  value: number
+  /** `total - value`; `pct` jako frakcja, jak w każdym `Change`. */
+  pnl: Change
+}
+
 export type Source = {
   name: string
   value: number
@@ -71,6 +83,8 @@ export type Summary = {
     value: number
     at: string
   } | null
+  /** `null`, gdy nie wpisano żadnych wpłat — wtedy widok po prostu nie pokazuje wyniku. */
+  invested: Invested | null
   sources: Source[]
   positions: Position[]
 }
