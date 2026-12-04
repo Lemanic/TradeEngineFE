@@ -6,30 +6,34 @@ import { ChartContainer, type ChartConfig } from '@/components/ui/chart'
 import { usePrefersReducedMotion } from '@/hooks/use-prefers-reduced-motion'
 import { cn } from 'cn'
 
-import { groupSources } from '../aggregate'
+import { groupByAsset, groupSlices } from '../aggregate'
 import { formatShare } from '../format'
-import { sourceColorsFor } from '../palette'
-import type { Currency, Source } from '../types'
+import { sliceColorsFor } from '../palette'
+import type { Currency, Position } from '../types'
 import { useMoney } from '../use-money'
 
-type SourcesDonutProps = {
-  sources: Source[]
+type AssetsDonutProps = {
+  positions: Position[]
   total: number
   currency: Currency
 }
 
-export function SourcesDonut({ sources, total, currency }: SourcesDonutProps) {
+/**
+ * Podział portfela po aktywach: BTC to suma z Trezora i z Hyperliquid, TAO
+ * ze stakingu i z Coinbase. Podział na źródła pokazuje tabela pozycji.
+ */
+export function AssetsDonut({ positions, total, currency }: AssetsDonutProps) {
   const [activeName, setActiveName] = useState<string | null>(null)
   const money = useMoney(currency)
   const prefersReducedMotion = usePrefersReducedMotion()
 
-  const slices = useMemo(() => groupSources(sources), [sources])
-  const colors = useMemo(() => sourceColorsFor(slices), [slices])
+  const slices = useMemo(() => groupSlices(groupByAsset(positions)), [positions])
+  const colors = useMemo(() => sliceColorsFor(slices), [slices])
 
   /**
    * Konfiguracja nosi tylko etykiety. Kolor podajemy wprost na `<Cell>`, bo
-   * shadcn zamienia klucze configu na nazwy zmiennych CSS, a nazwy źródeł
-   * mają spacje („TAO staking”) — powstałby niepoprawny arkusz stylów.
+   * shadcn zamienia klucze configu na nazwy zmiennych CSS, a symbol aktywa
+   * nie musi być poprawnym identyfikatorem CSS — powstałby zepsuty arkusz stylów.
    */
   const config = useMemo<ChartConfig>(
     () => Object.fromEntries(slices.map((slice) => [slice.name, { label: slice.name }])),
@@ -41,7 +45,7 @@ export function SourcesDonut({ sources, total, currency }: SourcesDonutProps) {
   return (
     <Card className="min-w-0">
       <CardHeader>
-        <CardTitle>Podział na źródła</CardTitle>
+        <CardTitle>Podział na aktywa</CardTitle>
       </CardHeader>
       <CardContent>
         <div className="relative mx-auto aspect-square w-full max-w-[260px]">

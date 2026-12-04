@@ -161,11 +161,11 @@ describe('dashboard na odpowiedziach API', () => {
     renderWithProviders(<App />)
     await screen.findByRole('table')
 
-    // 31.3643 punktu procentowego z API to 31,4% na ekranie. Bez dzielenia
-    // przez 100 byłoby tu „3136,4%”.
-    const rabby = screen.getByRole('button', { name: /Rabby/ })
-    expect(rabby).toHaveTextContent('31,4%')
-    expect(rabby).not.toHaveTextContent('3136')
+    // 67.1609 punktu procentowego z API to 67,2% na ekranie. Bez dzielenia
+    // przez 100 byłoby tu „6716,1%”. Wycinek donuta to aktywo, nie źródło.
+    const btc = screen.getByRole('button', { name: /^BTC/ })
+    expect(btc).toHaveTextContent('67,2%')
+    expect(btc).not.toHaveTextContent('6716')
   })
 
   it('pokazuje cenę poniżej centa i ilość w pełnej precyzji', async () => {

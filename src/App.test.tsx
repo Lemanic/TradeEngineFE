@@ -25,13 +25,16 @@ describe('ekran portfela', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: 'Portfel' })).toBeInTheDocument()
     expect(screen.getByText('Łączna wartość')).toBeInTheDocument()
-    expect(screen.getByText('Podział na źródła')).toBeInTheDocument()
+    expect(screen.getByText('Podział na aktywa')).toBeInTheDocument()
     expect(screen.getByRole('table')).toBeInTheDocument()
-    // Nazwa dostępna sklejana z sąsiednich <span> nie ma separatorów,
-    // więc zamiast jednego wzorca sprawdzamy zawartość wiersza.
-    const rabbyRow = screen.getByRole('button', { name: /Rabby/ })
-    expect(rabbyRow).toHaveTextContent('42,2%')
-    expect(rabbyRow).toHaveTextContent(/20\s?198,58\s?USD/)
+    // Donut dzieli po aktywach: ETH z Rabby na ethereum i na arbitrum to jeden
+    // wycinek (9001,35 + 7796,81), bez nazwy źródła w wierszu. Nazwa
+    // dostępna sklejana z sąsiednich <span> nie ma separatorów, więc zamiast
+    // jednego wzorca sprawdzamy zawartość wiersza.
+    const ethRow = screen.getByRole('button', { name: /^ETH/ })
+    expect(ethRow).toHaveTextContent('35,1%')
+    expect(ethRow).toHaveTextContent(/16\s?798,16\s?USD/)
+    expect(ethRow).not.toHaveTextContent('Rabby')
   })
 
   it('przełącznik motywu zmienia klasę na <html>', async () => {

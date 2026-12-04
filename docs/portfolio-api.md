@@ -513,15 +513,24 @@ z przyciskiem „Spróbuj ponownie”.
 
 ### Liczy UI
 
-| Wartość                                                                              | Gdzie w kodzie                                             |
-| ------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
-| Zmiana w nagłówku dla `90D`, `1Y`, `ALL` — z pierwszego i ostatniego punktu historii | `resolveHeroChange` w `components/portfolio-dashboard.tsx` |
-| Spadek od ATH w procentach (`total / ath.value - 1`)                                 | `components/kpi-tiles.tsx`                                 |
-| Łączenie najmniejszych źródeł w „Inne” (top 5 + reszta)                              | `aggregate.ts`                                             |
-| Sortowanie źródeł (malejąco) i pozycji (po klikniętej kolumnie)                      | `aggregate.ts`                                             |
-| Przypisanie koloru do nazwy źródła                                                   | `palette.ts`                                               |
-| Zaokrąglanie osi Y do okrągłych wartości                                             | `chart-scale.ts`                                           |
-| Całe formatowanie: `Intl` `pl-PL`, maskowanie w trybie prywatnym                     | `format.ts`, `use-money.ts`                                |
+| Wartość                                                                               | Gdzie w kodzie                                             |
+| ------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Zmiana w nagłówku dla `90D`, `1Y`, `ALL` — z pierwszego i ostatniego punktu historii  | `resolveHeroChange` w `components/portfolio-dashboard.tsx` |
+| Spadek od ATH w procentach (`total / ath.value - 1`)                                  | `components/kpi-tiles.tsx`                                 |
+| Podział donuta na aktywa: suma `positions[]` po `asset` (BTC z Trezora + Hyperliquid) | `aggregate.ts` (`groupByAsset`)                            |
+| Łączenie najmniejszych aktywów w „Inne” (top 5 + reszta)                              | `aggregate.ts` (`groupSlices`)                             |
+| Sortowanie wycinków (malejąco) i pozycji (po klikniętej kolumnie)                     | `aggregate.ts`                                             |
+| Przypisanie koloru do symbolu aktywa                                                  | `palette.ts`                                               |
+| Zaokrąglanie osi Y do okrągłych wartości                                              | `chart-scale.ts`                                           |
+| Całe formatowanie: `Intl` `pl-PL`, maskowanie w trybie prywatnym                      | `format.ts`, `use-money.ts`                                |
+
+Donut nie czyta `sources[]` — dzieli portfel po aktywach, liczonych z `positions[]`.
+`sources[]` zostaje w kontrakcie: rozpoznaje pusty portfel (pusta tablica wtedy i tylko
+wtedy, gdy puste są pozycje). Donut nie pokazuje źródeł — podział aktywa na źródła jest
+w tabeli pozycji.
+Grupowanie po `asset` działa, bo backend nazywa aktywa po tym, czym są (`UBTC` → `BTC`,
+`UETH` → `ETH`). `USD` (kapitał na perpach Hyperliquid) wpada do wycinka `USDC` — decyzja
+użytkownika: dolary leżące i na perpach to jeden wycinek; w tabeli pozycji zostaje osobno.
 
 Backend **nie** zwraca niczego dla „Inne” ani gotowych stringów do wyświetlenia.
 UI **nie** liczy udziałów, zmian 24 h/7 d/30 d, ATH ani wyniku względem wpłat —

@@ -3,12 +3,12 @@ import { useCallback, useMemo, useState } from 'react'
 import { DEFAULT_POSITION_SORT, sortPositions, type PositionSort } from '../aggregate'
 import { useHistory, useSummary } from '../data'
 import { DEFAULT_RANGE, type Change, type Currency, type History, type Range } from '../types'
+import { AssetsDonut } from './assets-donut'
 import { DashboardEmpty, DashboardError, DashboardSkeleton } from './dashboard-states'
 import { DashboardHeader } from './dashboard-header'
 import { HeroTotal } from './hero-total'
 import { KpiTiles } from './kpi-tiles'
 import { PositionsSection } from './positions-section'
-import { SourcesDonut } from './sources-donut'
 import { ValueChart } from './value-chart'
 
 /**
@@ -84,8 +84,8 @@ export function PortfolioDashboard() {
                   onRangeChange={setRange}
                 />
               </div>
-              <SourcesDonut
-                sources={summary.data.sources}
+              <AssetsDonut
+                positions={summary.data.positions}
                 total={summary.data.total}
                 currency={currency}
               />
