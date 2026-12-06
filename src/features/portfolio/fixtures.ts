@@ -4,6 +4,7 @@ import type {
   History,
   HistoryPoint,
   Interval,
+  Invested,
   Position,
   Range,
   Source,
@@ -20,6 +21,12 @@ import type {
 
 /** Kurs USD→PLN. Docelowo przyjdzie z backendu razem z podsumowaniem. */
 const PLN_RATE = 3.7
+
+/**
+ * Wpłaty trzymane tak jak w backendzie: dwie sumy, każda w swojej walucie.
+ * Razem ok. 75% obecnej wartości portfela, więc wynik wychodzi na plus.
+ */
+const DEPOSITS: Record<Currency, number> = { USD: 15_000, PLN: 77_000 }
 
 const HOUR_MS = 3_600_000
 const DAY_MS = 24 * HOUR_MS
@@ -102,6 +109,19 @@ function buildChange(totalUsd: number, hoursBack: number, multiplier: number): C
   const before = valueHoursBack(totalUsd, hoursBack)
   const abs = (totalUsd - before) * multiplier
   return { abs: round2(abs), pct: before === 0 ? 0 : (totalUsd - before) / before }
+}
+
+/**
+ * Wpłaty w drugiej walucie przeliczone bieżącym kursem — to samo uproszczenie,
+ * które robi backend (kurs ze snapshotu, nie z dnia wpłaty).
+ */
+function buildInvested(currency: Currency, total: number): Invested {
+  const value = round2(
+    currency === 'PLN'
+      ? DEPOSITS.PLN + DEPOSITS.USD * PLN_RATE
+      : DEPOSITS.USD + DEPOSITS.PLN / PLN_RATE,
+  )
+  return { value, pnl: { abs: round2(total - value), pct: (total - value) / value } }
 }
 
 // --- historia -------------------------------------------------------------
@@ -286,6 +306,8 @@ export type FixtureOptions = {
   now?: Date
   /** Snapshot nie objął wszystkich źródeł. */
   incomplete?: boolean
+  /** Nie wpisano żadnych wpłat — `invested: null`. */
+  noDeposits?: boolean
 }
 
 export function summaryFixture(currency: Currency, options: FixtureOptions = {}): Summary {
@@ -308,6 +330,7 @@ export function summaryFixture(currency: Currency, options: FixtureOptions = {})
       d30: buildChange(totalUsd, 30 * 24, multiplier),
     },
     ath: buildAth(currency, takenAt, totalUsd),
+    invested: options.noDeposits ? null : buildInvested(currency, total),
     sources: buildSources(positions, total),
     positions,
   }
@@ -346,6 +369,7 @@ export function emptySummaryFixture(currency: Currency): Summary {
     complete: true,
     change: { h24: null, d7: null, d30: null },
     ath: null,
+    invested: null,
     sources: [],
     positions: [],
   }

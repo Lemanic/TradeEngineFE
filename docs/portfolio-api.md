@@ -7,8 +7,10 @@ już na nich podłączony**: transport i mapowanie w `src/api/portfolio.ts`, hoo
 `src/api/schema.d.ts`. Dane testowe z `fixtures.ts` zostają, ale włącza je wyłącznie
 jawna flaga — `?state=` albo `VITE_MOCK=1`, nigdy fallback po błędzie.
 
-Sekcja [Ręczne pozycje](#ręczne-pozycje) jest **specyfikacją na przyszłość**: backend
-jej nie implementuje, `/api/portfolio/manual-holdings` zwraca dziś `404`.
+Sekcja [Ręczne pozycje](#ręczne-pozycje) jest już zaimplementowana po stronie backendu
+(`GET` i `PUT /api/portfolio/manual-holdings`); UI jej jeszcze nie pokazuje.
+Tak samo [Wpłaty](#wpłaty) (`GET` i `PUT /api/portfolio/deposits`) — UI pokazuje z nich
+tylko wynik, `summary.invested`, a sumy wpisuje się curlem.
 
 Ustalenia i ich konsekwencje dla kodu zbiera sekcja [Decyzje](#decyzje).
 
@@ -74,6 +76,10 @@ GET /api/portfolio/summary?currency=USD
   "ath": {
     "value": 52213.54,
     "at": "2026-05-07T05:00:00Z"
+  },
+  "invested": {
+    "value": 40000.0,
+    "pnl": { "abs": 7899.88, "pct": 19.7497 }
   },
   "sources": [
     { "name": "Rabby", "value": 20198.58, "pct": 42.1683 },
@@ -158,33 +164,37 @@ GET /api/portfolio/summary?currency=USD
 
 ### Pola
 
-| Pole                  | Typ                | Jednostka         | `null`? | Opis                                                                                           |
-| --------------------- | ------------------ | ----------------- | ------- | ---------------------------------------------------------------------------------------------- |
-| `takenAt`             | string             | ISO-8601 UTC      | nie     | Moment wykonania snapshotu. Snapshoty powstają o pełnych godzinach.                            |
-| `currency`            | `"USD"` \| `"PLN"` | —                 | nie     | Waluta wszystkich kwot w odpowiedzi. Echo parametru zapytania.                                 |
-| `total`               | number             | waluta            | nie     | Łączna wartość portfela. Suma `positions[].value` może różnić się o grosze.                    |
-| `complete`            | boolean            | —                 | nie     | `false`, gdy snapshot nie objął wszystkich źródeł. UI pokazuje wtedy znacznik „dane niepełne”. |
-| `change.h24`          | object \| null     | —                 | **tak** | Zmiana wobec stanu sprzed 24 h. `null`, gdy historia jest krótsza niż 24 h.                    |
-| `change.d7`           | object \| null     | —                 | **tak** | Jw. dla 7 dni.                                                                                 |
-| `change.d30`          | object \| null     | —                 | **tak** | Jw. dla 30 dni.                                                                                |
-| `change.*.abs`        | number             | waluta            | nie     | Zmiana kwotowa. Ujemna przy spadku.                                                            |
-| `change.*.pct`        | number             | punkty procentowe | nie     | Zmiana względna, liczona **w walucie zapytania**. Ujemna przy spadku.                          |
-| `ath`                 | object \| null     | —                 | **tak** | Historyczne maksimum **w walucie zapytania**. `null`, gdy brak danych historycznych.           |
-| `ath.value`           | number             | waluta            | nie     | Wartość szczytu. Nie powinna być mniejsza niż `total`.                                         |
-| `ath.at`              | string             | ISO-8601 UTC      | nie     | Moment szczytu. Dla USD i PLN może wypaść w **różnych dniach**.                                |
-| `sources[]`           | array              | —                 | nie     | Podział na źródła. Może być pustą tablicą. Kolejność dowolna — UI sortuje sam.                 |
-| `sources[].name`      | string             | —                 | nie     | Nazwa źródła. **Stabilny identyfikator** — UI przypisuje kolor na stałe do nazwy.              |
-| `sources[].value`     | number             | waluta            | nie     | Suma wartości pozycji tego źródła.                                                             |
-| `sources[].pct`       | number             | punkty procentowe | nie     | Udział w portfelu. Suma po wszystkich źródłach ≈ `100`.                                        |
-| `positions[]`         | array              | —                 | nie     | Pozycje. Może być pustą tablicą. Kolejność dowolna — UI sortuje sam. Bez stronicowania.        |
-| `positions[].source`  | string             | —                 | nie     | Musi odpowiadać jednemu z `sources[].name`.                                                    |
-| `positions[].network` | string             | —                 | nie     | Sieć, np. `ethereum`, `arbitrum`, `bsc`, `bitcoin-cash`. Wyświetlana dosłownie.                |
-| `positions[].asset`   | string             | —                 | nie     | Symbol aktywa, np. `ETH`. **Dowolna długość** — UI pokazuje go w całości, bez skracania.       |
-| `positions[].amount`  | number             | jednostki aktywa  | nie     | Ilość w pełnej precyzji. UI pokazuje do 4 miejsc po przecinku.                                 |
-| `positions[].price`   | number             | waluta            | nie     | Cena jednostkowa.                                                                              |
-| `positions[].value`   | number             | waluta            | nie     | `amount × price`.                                                                              |
-| `positions[].pct`     | number             | punkty procentowe | nie     | Udział w portfelu.                                                                             |
-| `positions[].stale`   | boolean            | —                 | nie     | Pozycja nie została odświeżona w tym snapshocie — patrz [Decyzje, pkt 4](#decyzje).            |
+| Pole                  | Typ                | Jednostka         | `null`? | Opis                                                                                              |
+| --------------------- | ------------------ | ----------------- | ------- | ------------------------------------------------------------------------------------------------- |
+| `takenAt`             | string             | ISO-8601 UTC      | nie     | Moment wykonania snapshotu. Snapshoty powstają o pełnych godzinach.                               |
+| `currency`            | `"USD"` \| `"PLN"` | —                 | nie     | Waluta wszystkich kwot w odpowiedzi. Echo parametru zapytania.                                    |
+| `total`               | number             | waluta            | nie     | Łączna wartość portfela. Suma `positions[].value` może różnić się o grosze.                       |
+| `complete`            | boolean            | —                 | nie     | `false`, gdy snapshot nie objął wszystkich źródeł. UI pokazuje wtedy znacznik „dane niepełne”.    |
+| `change.h24`          | object \| null     | —                 | **tak** | Zmiana wobec stanu sprzed 24 h. `null`, gdy historia jest krótsza niż 24 h.                       |
+| `change.d7`           | object \| null     | —                 | **tak** | Jw. dla 7 dni.                                                                                    |
+| `change.d30`          | object \| null     | —                 | **tak** | Jw. dla 30 dni.                                                                                   |
+| `change.*.abs`        | number             | waluta            | nie     | Zmiana kwotowa. Ujemna przy spadku.                                                               |
+| `change.*.pct`        | number             | punkty procentowe | nie     | Zmiana względna, liczona **w walucie zapytania**. Ujemna przy spadku.                             |
+| `ath`                 | object \| null     | —                 | **tak** | Historyczne maksimum **w walucie zapytania**. `null`, gdy brak danych historycznych.              |
+| `ath.value`           | number             | waluta            | nie     | Wartość szczytu. Nie powinna być mniejsza niż `total`.                                            |
+| `ath.at`              | string             | ISO-8601 UTC      | nie     | Moment szczytu. Dla USD i PLN może wypaść w **różnych dniach**.                                   |
+| `invested`            | object \| null     | —                 | **tak** | Wpłacony kapitał i wynik względem niego — patrz [Wpłaty](#wpłaty). `null`, gdy nie wpisano wpłat. |
+| `invested.value`      | number             | waluta            | nie     | Wpłaty netto, przeliczone na walutę zapytania. Zawsze `> 0`, gdy obiekt istnieje.                 |
+| `invested.pnl.abs`    | number             | waluta            | nie     | `total − value`, liczone przed zaokrągleniem — może różnić się o grosz od różnicy pól JSON-a.     |
+| `invested.pnl.pct`    | number             | punkty procentowe | nie     | Wynik względem `value`. **Ten sam w USD i PLN** — obie strony przelicza jeden kurs.               |
+| `sources[]`           | array              | —                 | nie     | Podział na źródła. Może być pustą tablicą. Kolejność dowolna — UI sortuje sam.                    |
+| `sources[].name`      | string             | —                 | nie     | Nazwa źródła. **Stabilny identyfikator** — UI przypisuje kolor na stałe do nazwy.                 |
+| `sources[].value`     | number             | waluta            | nie     | Suma wartości pozycji tego źródła.                                                                |
+| `sources[].pct`       | number             | punkty procentowe | nie     | Udział w portfelu. Suma po wszystkich źródłach ≈ `100`.                                           |
+| `positions[]`         | array              | —                 | nie     | Pozycje. Może być pustą tablicą. Kolejność dowolna — UI sortuje sam. Bez stronicowania.           |
+| `positions[].source`  | string             | —                 | nie     | Musi odpowiadać jednemu z `sources[].name`.                                                       |
+| `positions[].network` | string             | —                 | nie     | Sieć, np. `ethereum`, `arbitrum`, `bsc`, `bitcoin-cash`. Wyświetlana dosłownie.                   |
+| `positions[].asset`   | string             | —                 | nie     | Symbol aktywa, np. `ETH`. **Dowolna długość** — UI pokazuje go w całości, bez skracania.          |
+| `positions[].amount`  | number             | jednostki aktywa  | nie     | Ilość w pełnej precyzji. UI pokazuje do 4 miejsc po przecinku.                                    |
+| `positions[].price`   | number             | waluta            | nie     | Cena jednostkowa.                                                                                 |
+| `positions[].value`   | number             | waluta            | nie     | `amount × price`.                                                                                 |
+| `positions[].pct`     | number             | punkty procentowe | nie     | Udział w portfelu.                                                                                |
+| `positions[].stale`   | boolean            | —                 | nie     | Pozycja nie została odświeżona w tym snapshocie — patrz [Decyzje, pkt 4](#decyzje).               |
 
 ### 204 No Content
 
@@ -317,6 +327,10 @@ człowiek.
 `asset`, `network` oraz identyfikator CMC do wyceny. API pozwala zmienić
 **wyłącznie ilość**; dodanie i usunięcie pozycji to zmiana konfiguracji.
 
+Sama ilość mieszka w bazie, nie w konfiguracji: wartość z YAML-a jest tylko
+**ziarnem**, wpisywanym przy pierwszym starcie. Potem zmienia ją wyłącznie `PUT`,
+a edycja YAML-a nie robi już nic. Inaczej `PUT` nie przetrwałby restartu.
+
 Zmiana ilości jest widoczna **w najbliższym snapshocie**, nie natychmiast —
 `summary` i `history` zmienią się dopiero po kolejnym pełnym kwadransie zbierania.
 
@@ -395,6 +409,61 @@ w konfiguracji i wróci, gdy ilość znowu urośnie.
 
 ---
 
+## Wpłaty
+
+Ile pieniędzy wpłacono do portfela, żeby `summary.invested` mógł powiedzieć, ile
+jesteśmy na plusie albo na minusie. **Jedna suma netto na walutę** — wpłaty
+przychodzą i w PLN, i w USD — a nie rejestr pojedynczych wpłat z datami. Wpłata
+to podniesienie sumy, wypłata jej obniżenie; `PUT` przyjmuje zawsze całą sumę,
+nie przyrost.
+
+`summary.invested.value` to suma w walucie zapytania plus suma w drugiej walucie
+przeliczona **kursem z tego samego snapshotu** (`total_pln / total_usd`). To kurs
+bieżący, nie z dnia wpłaty — przy jednej sumie nie ma dnia, dla którego można by
+go odczytać. Skutek: część wyniku w widoku jednej waluty jest efektem kursowym
+wpłat z drugiej. W zamian wynik procentowy jest identyczny w USD i PLN.
+
+`invested` jest `null`, gdy obie sumy są zerowe albo nieustawione, i gdy wpłat
+w drugiej walucie nie ma czym przeliczyć (snapshot wart zero) — lepiej brak liczby
+niż liczba na zgadywanym kursie.
+
+W przeciwieństwie do ręcznych pozycji zmiana jest widoczna w `summary`
+**natychmiast** — wpłaty nie przechodzą przez snapshot, `invested` liczy się przy
+odczycie.
+
+Przez to, że suma nie ma dat, `change.h24` / `.d7` / `.d30` nadal **zawierają**
+wpłaty: wpłata 5000 zł wygląda w nich jak zysk 5000 zł.
+
+### GET /api/portfolio/deposits
+
+Zawsze obie waluty, w stałej kolejności. Waluta nigdy nieustawiona ma `amount: 0`
+i `updatedAt: null`.
+
+```json
+[
+  { "currency": "USD", "amount": 2000, "updatedAt": "2026-12-01T10:00:00Z" },
+  { "currency": "PLN", "amount": 30000, "updatedAt": "2026-12-04T09:15:00Z" }
+]
+```
+
+### PUT /api/portfolio/deposits/{currency}
+
+```bash
+curl -X PUT http://localhost:8081/api/portfolio/deposits/PLN \
+  -H 'Content-Type: application/json' \
+  -d '{"amount": 30000}'
+```
+
+**200 OK** — zapisany obiekt w kształcie elementu listy.
+
+| Kod               | Kiedy                                                                                              |
+| ----------------- | -------------------------------------------------------------------------------------------------- |
+| `200 OK`          | Suma zapisana. `0` jest poprawne.                                                                  |
+| `400 Bad Request` | `amount` ujemne, nieliczbowe, brakujące albo z więcej niż dwoma miejscami po przecinku (`10.005`). |
+| `404 Not Found`   | `currency` inna niż `USD` / `PLN` (`unknown_currency`).                                            |
+
+---
+
 ## Spójność między endpointami
 
 Przy tej samej walucie i tym samym snapshocie:
@@ -412,7 +481,7 @@ na nią test (`fixtures.test.ts`).
 | Kod               | Kiedy                                                                                    | Ciało                                  |
 | ----------------- | ---------------------------------------------------------------------------------------- | -------------------------------------- |
 | `400 Bad Request` | Nieznana wartość `range` albo `currency`, brak wymaganego `range`, niepoprawne `amount`. | Dowolne — UI nie parsuje treści błędu. |
-| `404 Not Found`   | Nieznany `key` ręcznej pozycji.                                                          | Jw.                                    |
+| `404 Not Found`   | Nieznany `key` ręcznej pozycji, nieznana waluta wpłat.                                   | Jw.                                    |
 | `5xx`             | Awaria backendu, niedostępne źródło wyceny, błąd bazy.                                   | Jw.                                    |
 
 UI traktuje każdą odpowiedź inną niż `2xx` tak samo: pokazuje komunikat błędu
@@ -435,6 +504,7 @@ z przyciskiem „Spróbuj ponownie”.
 | Udziały źródeł i pozycji                                   | `sources[].pct`, `positions[].pct`      |
 | Zmiana 24 h / 7 d / 30 d (kwota i procent)                 | `summary.change.h24` / `.d7` / `.d30`   |
 | Historyczne maksimum i jego data, osobno dla każdej waluty | `summary.ath`                           |
+| Wpłacony kapitał i wynik względem niego                    | `summary.invested`                      |
 | Kompletność snapshotu                                      | `summary.complete`, `points[].complete` |
 | Nieaktualność wyceny pozycji                               | `positions[].stale`                     |
 | Przeliczenie walutowe                                      | wszystkie kwoty, zależnie od `currency` |
@@ -443,18 +513,28 @@ z przyciskiem „Spróbuj ponownie”.
 
 ### Liczy UI
 
-| Wartość                                                                              | Gdzie w kodzie                                             |
-| ------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
-| Zmiana w nagłówku dla `90D`, `1Y`, `ALL` — z pierwszego i ostatniego punktu historii | `resolveHeroChange` w `components/portfolio-dashboard.tsx` |
-| Spadek od ATH w procentach (`total / ath.value - 1`)                                 | `components/kpi-tiles.tsx`                                 |
-| Łączenie najmniejszych źródeł w „Inne” (top 5 + reszta)                              | `aggregate.ts`                                             |
-| Sortowanie źródeł (malejąco) i pozycji (po klikniętej kolumnie)                      | `aggregate.ts`                                             |
-| Przypisanie koloru do nazwy źródła                                                   | `palette.ts`                                               |
-| Zaokrąglanie osi Y do okrągłych wartości                                             | `chart-scale.ts`                                           |
-| Całe formatowanie: `Intl` `pl-PL`, maskowanie w trybie prywatnym                     | `format.ts`, `use-money.ts`                                |
+| Wartość                                                                               | Gdzie w kodzie                                             |
+| ------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Zmiana w nagłówku dla `90D`, `1Y`, `ALL` — z pierwszego i ostatniego punktu historii  | `resolveHeroChange` w `components/portfolio-dashboard.tsx` |
+| Spadek od ATH w procentach (`total / ath.value - 1`)                                  | `components/kpi-tiles.tsx`                                 |
+| Podział donuta na aktywa: suma `positions[]` po `asset` (BTC z Trezora + Hyperliquid) | `aggregate.ts` (`groupByAsset`)                            |
+| Łączenie najmniejszych aktywów w „Inne” (top 5 + reszta)                              | `aggregate.ts` (`groupSlices`)                             |
+| Sortowanie wycinków (malejąco) i pozycji (po klikniętej kolumnie)                     | `aggregate.ts`                                             |
+| Przypisanie koloru do symbolu aktywa                                                  | `palette.ts`                                               |
+| Zaokrąglanie osi Y do okrągłych wartości                                              | `chart-scale.ts`                                           |
+| Całe formatowanie: `Intl` `pl-PL`, maskowanie w trybie prywatnym                      | `format.ts`, `use-money.ts`                                |
+
+Donut nie czyta `sources[]` — dzieli portfel po aktywach, liczonych z `positions[]`.
+`sources[]` zostaje w kontrakcie: rozpoznaje pusty portfel (pusta tablica wtedy i tylko
+wtedy, gdy puste są pozycje). Donut nie pokazuje źródeł — podział aktywa na źródła jest
+w tabeli pozycji.
+Grupowanie po `asset` działa, bo backend nazywa aktywa po tym, czym są (`UBTC` → `BTC`,
+`UETH` → `ETH`). `USD` (kapitał na perpach Hyperliquid) wpada do wycinka `USDC` — decyzja
+użytkownika: dolary leżące i na perpach to jeden wycinek; w tabeli pozycji zostaje osobno.
 
 Backend **nie** zwraca niczego dla „Inne” ani gotowych stringów do wyświetlenia.
-UI **nie** liczy udziałów, zmian 24 h/7 d/30 d ani ATH.
+UI **nie** liczy udziałów, zmian 24 h/7 d/30 d, ATH ani wyniku względem wpłat —
+`invested.pnl.abs` bierze z pola, nie z `total − invested.value`.
 
 ### Co dziś pochodzi z fixtures, a należy do backendu
 
@@ -470,6 +550,7 @@ podłączeniu API — zmieniło się tylko źródło. `fixtures.ts` zostaje jako
 | `positions[].pct`           | `value / total` (`buildPositions`)                                                |
 | `total`                     | suma `positions[].value`                                                          |
 | przeliczenie na PLN         | stały kurs `PLN_RATE = 3.7`                                                       |
+| `invested`                  | stałe `DEPOSITS` w USD i PLN (`buildInvested`)                                    |
 
 ---
 
@@ -511,7 +592,7 @@ Ustalenia zamykające wcześniejsze pytania otwarte.
 
 ### Co kontrakt wymusił na UI
 
-Cztery zmiany, wszystkie wdrożone razem z podłączeniem hooków.
+Pierwsze cztery wdrożone razem z podłączeniem hooków, piąta razem z `invested`.
 
 | Co                                       | Gdzie                                  | Dlaczego                                                                                                    |
 | ---------------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
@@ -519,6 +600,17 @@ Cztery zmiany, wszystkie wdrożone razem z podłączeniem hooków.
 | `ath` jako `{ value, at } \| null`       | `types.ts`, `components/kpi-tiles.tsx` | Na świeżej bazie `ath` jest `null`. Kafelek mówi wtedy „brak danych”, zamiast wywalać render TypeError-em.  |
 | `204` → snapshot bez czasu i bez pozycji | `api/portfolio.ts`, `noSnapshot`       | Brak ciała znaczy brak pomiaru, więc `takenAt` jest `string \| null`, a nagłówek pokazuje „brak snapshotu”. |
 | Ujemny wiek snapshotu → „przed chwilą”   | `format.ts`, `formatRelative`          | Decyzja 9. Spóźniony zegar przeglądarki nie może dać „za 5 min”.                                            |
+| `invested` jako piąty kafelek KPI        | `components/kpi-tiles.tsx`             | Patrz niżej.                                                                                                |
+
+`invested` to piąty kafelek KPI „Od wpłat”, po „Maksimum (ATH)”. Główna linia to
+`Delta` z `pnl` (strzałka, znak, kwota, procent), podpis to „wpłacono X” z tooltipem,
+że wpłaty w drugiej walucie są przeliczone po bieżącym kursie. Kwoty idą przez
+`Amount`, więc tryb prywatny maskuje kwoty i zostawia procent. Przy `invested: null`
+kafelek zostaje na siatce z „brak danych”, jak ATH i zmiany, żeby układ nie
+przeskakiwał zależnie od danych. Siatka ma `grid-cols-2 lg:grid-cols-5`, a piąty
+kafelek `order-first col-span-2 lg:order-none lg:col-span-1`: na telefonie i tablecie
+zajmuje cały pierwszy rząd, nad 24 h / 7 d / 30 d / ATH, a na desktopie stoi piąty
+w rzędzie, po ATH. W DOM-ie jest zawsze ostatni, więc czytnik ekranu czyta go po ATH.
 
 Doszło do tego formatowanie świadome rzędu wielkości (`formatPrice`, `formatAmount`):
 cena poniżej jedności dostaje 6 cyfr znaczących, bo dwa miejsca po przecinku zrobiłyby
@@ -535,6 +627,12 @@ Backend potwierdził je testami; każda z nich jest założeniem w kodzie frontu
 | `change` jest **zawsze** obiektem, nullowalne są tylko `h24`/`d7`/`d30` | `summary.change.h24` bez dodatkowego zawężenia na samym `change`              |
 | `ath.value` nigdy nie jest mniejsze od `total`                          | spadek od ATH jest opisany jako wartość ≤ 0                                   |
 | `points` są posortowane rosnąco po `t`                                  | zmiana w hero dla `90D`, `1Y`, `ALL` liczona z pierwszego i ostatniego punktu |
+| klucz `invested` jest **zawsze** obecny                                 | ścisła walidacja w `isApiSummary`                                             |
+| `invested` ≠ `null` ⇒ `value > 0`                                       | `pnl.pct` zawsze jest liczbą                                                  |
+
+Brak klucza `invested` to błąd kształtu, a nie „brak wpłat”. Dlatego front z
+`invested` wymaga backendu z `invested` i wydaje się go **po** backendzie: stary
+front ignoruje dodatkowe pole, nowy front na starym backendzie pokazałby ekran błędu.
 
 Nieoczekiwany kształt odpowiedzi **nie** jest tu zakładem: `api/portfolio.ts` sprawdza
 go przed mapowaniem i zamienia na zwykły stan błędu. Bez tego literówka w kontrakcie

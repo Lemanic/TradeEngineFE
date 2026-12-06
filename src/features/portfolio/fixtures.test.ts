@@ -140,3 +140,29 @@ describe('podsumowanie', () => {
     expect(history.points.at(-1)?.complete).toBe(false)
   })
 })
+
+describe('wpłacony kapitał', () => {
+  it.each(['USD', 'PLN'] as const)('w %s wynik to dokładnie total minus wpłaty', (currency) => {
+    const summary = summaryFixture(currency, { now: NOW })
+    const invested = summary.invested
+    if (!invested) throw new Error('fixture powinien mieć wpłaty')
+
+    expect(invested.pnl.abs).toBeCloseTo(summary.total - invested.value, 2)
+    expect(invested.pnl.pct).toBeCloseTo((summary.total - invested.value) / invested.value, 10)
+    // Około 75% wartości portfela — wynik na plus, ale nie absurdalny.
+    expect(invested.value / summary.total).toBeGreaterThan(0.6)
+    expect(invested.value / summary.total).toBeLessThan(0.9)
+  })
+
+  it('w obu walutach to ta sama kwota po przeliczeniu kursem', () => {
+    const usd = summaryFixture('USD', { now: NOW }).invested
+    const pln = summaryFixture('PLN', { now: NOW }).invested
+
+    expect(pln?.value).toBeCloseTo((usd?.value ?? 0) * PLN_RATE, 1)
+  })
+
+  it('bez wpłat i na pustej bazie jest null', () => {
+    expect(summaryFixture('USD', { now: NOW, noDeposits: true }).invested).toBeNull()
+    expect(emptySummaryFixture('USD').invested).toBeNull()
+  })
+})

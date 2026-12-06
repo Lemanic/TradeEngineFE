@@ -5,7 +5,7 @@ Wskazówki dla Claude Code przy pracy w tym repozytorium.
 ## Cel projektu
 
 `tradeengine-dashboard` to frontend dashboardu portfela krypto dla bota **TradeEngine**:
-łączna wartość, historia wartości, podział na źródła (donut) i tabela pozycji,
+łączna wartość, historia wartości, podział na aktywa (donut) i tabela pozycji,
 w motywie jasnym i ciemnym.
 
 **Stan na teraz: widok działa wyłącznie na danych testowych.** Backend nie ma
@@ -67,7 +67,7 @@ src/
 │   ├── data.ts               # useSummary / useHistory — jedyne wejście widoku
 │   ├── format.ts             # Intl pl-PL: kwoty, procenty, daty
 │   ├── use-money.ts          # formatowanie kwot świadome trybu prywatnego
-│   ├── palette.ts            # nazwa źródła → slot --chart-N
+│   ├── palette.ts            # symbol aktywa → slot --chart-N
 │   ├── aggregate.ts          # top 5 + „Inne”, sortowanie pozycji
 │   ├── chart-scale.ts        # okrągłe wartości na osi Y
 │   └── components/           # widok (tylko propsy, zero importu fixtures)
@@ -123,14 +123,17 @@ listy usunąć bez ponownej walidacji palety.
 
 Zasady:
 
-- kolor jest przypisany na stałe **do nazwy źródła**, nigdy do pozycji w rankingu
+- donut dzieli portfel **po aktywach** (`groupByAsset`: BTC z Trezora i z Hyperliquid
+  to jeden wycinek); źródeł donut nie pokazuje — są w tabeli pozycji,
+- kolor jest przypisany na stałe **do symbolu aktywa**, nigdy do pozycji w rankingu
   (`palette.ts`) — filtr ani zmiana kursu nie mogą przemalować wykresu,
-- donut ma najwyżej 6 wycinków: przy większej liczbie źródeł pięć największych
+- donut ma najwyżej 6 wycinków: przy większej liczbie aktywów pięć największych
   zostaje, reszta ląduje w „Inne” w neutralnej szarości,
 - zysk/strata zawsze ze znakiem i strzałką — sam kolor nigdy nie niesie informacji,
 - konfiguracja `ChartConfig` dla donuta nosi **tylko etykiety**; kolory idą wprost
   na `<Cell>`, bo shadcn zamienia klucze configu na nazwy zmiennych CSS,
-  a nazwy źródeł mają spacje („TAO staking”) i powstałby niepoprawny arkusz stylów.
+  a nazwa wycinka (symbol aktywa, dawniej źródło ze spacją jak „TAO staking”)
+  nie musi być poprawnym identyfikatorem CSS — powstałby niepoprawny arkusz stylów.
 
 ## Tryb prywatny
 
